@@ -1,16 +1,24 @@
 
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
+const { Redis } = require("@upstash/redis");
 
 const app = express();
 const PORT = 3000;
 
-// Middleware
+// Koneksi ke Upstash Redis
+const redis = new Redis({
+    url: process.env.SMART_GREENHOUSE_KV_KV_REST_API_URL,
+    token: process.env.SMART_GREENHOUSE_KV_KV_REST_API_TOKEN
+});
+
 app.use(cors());
 app.use(express.json());
 
-// Penyimpanan sementara data sensor
-let sensorData = {
+// Nilai default jika Redis belum memiliki data
+const defaultSensorData = {
     soilMoisture: 0,
     lightIntensity: 0,
     pumpStatus: false,
@@ -18,68 +26,118 @@ let sensorData = {
     updatedAt: null
 };
 
-// Penyimpanan sementara perintah perangkat
-let deviceCommand = {
+const defaultDeviceCommand = {
     pump: false,
     fan: false
 };
 
-// Endpoint utama
+// Halaman utama API
 app.get("/", (req, res) => {
     res.json({
-        message: "Smart Greenhouse API is running"
+        message: "Smart Greenhouse API is running",
+        database: "Upstash Redis"
     });
 });
 
 // ESP32 mengirim data sensor
-app.post("/api/sensors", (req, res) => {
-    const {
-        soilMoisture,
-        lightIntensity,
-        pumpStatus,
-        fanStatus
-    } = req.body;
+app.post("/api/sensors", async (req, res) => {
+    try {
+        const {
+            soilMoisture,
+            lightIntensity,
+            pumpStatus,
+            fanStatus
+        } = req.body;
 
-    sensorData = {
-        soilMoisture,
-        lightIntensity,
-        pumpStatus,
-        fanStatus,
-        updatedAt: new Date().toISOString()
-    };
+        if (
+            typeof soilMoisture !== "number" ||
+            typeof lightIntensity !== "number" ||
+            typeof pumpStatus !== "boolean" ||
+            typeof fanStatus !== "boolean"
+        ) {
+            return res.status(400).json({
+                message: "Invalid sensor data"
+            });
+        }
 
-    res.json({
-        message: "Sensor data received successfully",
-        data: sensorData
-    });
+        const sensorData = {
+            soilMoisture,
+            lightIntensity,
+            pumpStatus,
+            fanStatus,
+            updatedAt: new Date().toISOString()
+        };
+
+        await redis.set("greenhouse:sensorData", sensorData);
+
+        res.json({
+            message: "Sensor data saved to Redis",
+            data: sensorData
+        });
+    } catch (error) {
+        console.error("Sensor error:", error);
+        res.status(500).json({
+            message: "Failed to save sensor data"
+        });
+    }
 });
 
 // Website mengambil data sensor
-app.get("/api/sensors", (req, res) => {
-    res.json(sensorData);
+app.get("/api/sensors", async (req, res) => {
+    try {
+        const sensorData = await redis.get("greenhouse:sensorData");
+
+        res.json(sensorData || defaultSensorData);
+    } catch (error) {
+        console.error("Get sensor error:", error);
+        res.status(500).json({
+            message: "Failed to retrieve sensor data"
+        });
+    }
 });
 
 // Website mengirim perintah kontrol
-app.post("/api/control", (req, res) => {
-    const { pump, fan } = req.body;
+app.post("/api/control", async (req, res) => {
+    try {
+        const { pump, fan } = req.body;
 
-    if (typeof pump !== "boolean" || typeof fan !== "boolean") {
-        return res.status(400).json({
-            message: "pump and fan must be boolean"
+        if (
+            typeof pump !== "boolean" ||
+            typeof fan !== "boolean"
+        ) {
+            return res.status(400).json({
+                message: "pump and fan must be boolean"
+            });
+        }
+
+        const deviceCommand = { pump, fan };
+
+        await redis.set("greenhouse:deviceCommand", deviceCommand);
+
+        res.json({
+            message: "Control command saved to Redis",
+            command: deviceCommand
+        });
+    } catch (error) {
+        console.error("Control error:", error);
+        res.status(500).json({
+            message: "Failed to save control command"
         });
     }
-
-    deviceCommand = { pump, fan };
-
-    res.json({
-        message: "Control command updated",
-        command: deviceCommand
-    });
 });
 
 // ESP32 mengambil perintah kontrol
-app.get("/api/control", (req, res) => {
-    res.json(deviceCommand);
+app.get("/api/control", async (req, res) => {
+    try {
+        const deviceCommand = await redis.get("greenhouse:deviceCommand");
+
+        res.json(deviceCommand || defaultDeviceCommand);
+    } catch (error) {
+        console.error("Get control error:", error);
+        res.status(500).json({
+            message: "Failed to retrieve control command"
+        });
+    }
 });
 
 // Menjalankan server secara lokal
@@ -89,5 +147,5 @@ if (require.main === module) {
     });
 }
 
-// Export aplikasi untuk Vercel
+// Export untuk Vercel
 module.exports = app;
