@@ -82,7 +82,12 @@ app.get("/api/control", (req, res) => {
     res.json(deviceCommand);
 });
 
-// Menjalankan server
-app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Smart Greenhouse API running at http://localhost:${PORT}`);
-});
+// Menjalankan server secara lokal
+if (require.main === module) {
+    app.listen(PORT, "0.0.0.0", () => {
+        console.log(`Smart Greenhouse API running at http://localhost:${PORT}`);
+    });
+}
+
+// Export aplikasi untuk Vercel
+module.exports = app;
