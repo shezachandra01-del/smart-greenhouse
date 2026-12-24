@@ -27,6 +27,7 @@ const defaultSensorData = {
 };
 
 const defaultDeviceCommand = {
+    mode: "auto",
     pump: false,
     fan: false
 };
@@ -99,18 +100,41 @@ app.get("/api/sensors", async (req, res) => {
 // Website mengirim perintah kontrol
 app.post("/api/control", async (req, res) => {
     try {
-        const { pump, fan } = req.body;
+        const { mode, pump, fan } = req.body;
 
-        if (
-            typeof pump !== "boolean" ||
-            typeof fan !== "boolean"
-        ) {
+        if (mode !== "auto" && mode !== "manual") {
             return res.status(400).json({
-                message: "pump and fan must be boolean"
+                message: "Mode must be auto or manual"
             });
         }
 
-        const deviceCommand = { pump, fan };
+        let deviceCommand;
+
+        if (mode === "manual") {
+            if (
+                typeof pump !== "boolean" ||
+                typeof fan !== "boolean"
+            ) {
+                return res.status(400).json({
+                    message: "Manual mode requires pump and fan boolean values"
+                });
+            }
+
+            deviceCommand = {
+                mode: "manual",
+                pump,
+                fan
+            };
+        } else {
+            const previousCommand =
+                await redis.get("greenhouse:deviceCommand");
+
+            deviceCommand = {
+                mode: "auto",
+                pump: previousCommand?.pump ?? false,
+                fan: previousCommand?.fan ?? false
+            };
+        }
 
         await redis.set("greenhouse:deviceCommand", deviceCommand);
 
@@ -118,8 +142,10 @@ app.post("/api/control", async (req, res) => {
             message: "Control command saved to Redis",
             command: deviceCommand
         });
+
     } catch (error) {
         console.error("Control error:", error);
+
         res.status(500).json({
             message: "Failed to save control command"
         });
