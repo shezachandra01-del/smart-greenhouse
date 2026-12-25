@@ -7,11 +7,13 @@ const API_BASE = "https://smart-greenhouse-puce.vercel.app/api";
 
 const soilValue = document.getElementById("soilValue");
 const lightValue = document.getElementById("lightValue");
+
 const soilProgress = document.getElementById("soilProgress");
 const lightProgress = document.getElementById("lightProgress");
 
 const soilDescription = document.getElementById("soilDescription");
 const lightDescription = document.getElementById("lightDescription");
+
 const lastUpdated = document.getElementById("lastUpdated");
 
 const pumpStatus = document.getElementById("pumpStatus");
@@ -32,6 +34,16 @@ const automaticInfo = document.getElementById("automaticInfo");
 const pumpToggle = document.getElementById("pumpToggle");
 const fanToggle = document.getElementById("fanToggle");
 
+// Sensor input controls
+const soilInputSlider = document.getElementById("soilInputSlider");
+const lightInputSlider = document.getElementById("lightInputSlider");
+
+const soilInputValue = document.getElementById("soilInputValue");
+const lightInputValue = document.getElementById("lightInputValue");
+
+const sensorSource = document.getElementById("sensorSource");
+const sensorInputStatus = document.getElementById("sensorInputStatus");
+
 // ==========================================
 // 2. STATE DASHBOARD
 // ==========================================
@@ -42,7 +54,6 @@ let currentFan = false;
 
 let commandBusy = false;
 
-// Status optimistis yang sedang menunggu konfirmasi ESP32
 let pendingDeviceStatus = {
     pump: null,
     fan: null
@@ -51,32 +62,64 @@ let pendingDeviceStatus = {
 let lastSensorUpdatedAt = null;
 
 // ==========================================
-// 3. STATUS PERANGKAT
+// 3. STATE SENSOR INPUT
+// ==========================================
+
+let simulationRevision = -1;
+
+let sensorInteractionTimer = null;
+let sensorSaveTimer = null;
+
+let isInteractingWithSlider = false;
+let isSavingSensor = false;
+
+let sensorSaveQueue = Promise.resolve();
+let sensorSaveRequestId = 0;
+
+const SENSOR_DEBOUNCE = 400;
+const SENSOR_INTERACTION_TIMEOUT = 1200;
+
+// ==========================================
+// 4. STATUS PERANGKAT
 // ==========================================
 
 function updateDeviceStatus(element, isOn) {
-    if (typeof isOn !== "boolean") return;
+    if (!element || typeof isOn !== "boolean") return;
 
-    element.textContent = isOn ? "ON" : "OFF";
     element.className = `device-status ${isOn ? "on" : "off"}`;
+
+    const dot = element.querySelector(".status-dot");
+    const label = element.querySelector("span:last-child");
+
+    if (dot) {
+        dot.className = "status-dot";
+    }
+
+    if (label) {
+        label.textContent = isOn ? "ON" : "OFF";
+    }
 }
 
 // ==========================================
-// 4. STATUS KONEKSI API
+// 5. STATUS KONEKSI API
 // ==========================================
 
 function updateConnection(isConnected) {
-    connectionDot.className = isConnected
-        ? "status-dot online"
-        : "status-dot offline";
+    if (connectionDot) {
+        connectionDot.className = isConnected
+            ? "status-dot online"
+            : "status-dot offline";
+    }
 
-    connectionText.textContent = isConnected
-        ? "Connected"
-        : "Disconnected";
+    if (connectionText) {
+        connectionText.textContent = isConnected
+            ? "Connected"
+            : "Disconnected";
+    }
 }
 
 // ==========================================
-// 5. PEMBARUAN DATA SENSOR
+// 6. PEMBARUAN DASHBOARD SENSOR
 // ==========================================
 
 function updateSensorDashboard(data) {
@@ -106,25 +149,25 @@ function updateSensorDashboard(data) {
             ? "High light intensity"
             : "Normal light intensity";
 
-    if (data.updatedAt) {
-        const date = new Date(data.updatedAt);
+    if (lastUpdated) {
+        if (data.updatedAt) {
+            const date = new Date(data.updatedAt);
 
-        if (!Number.isNaN(date.getTime())) {
-            lastUpdated.textContent =
-                "Updated: " + date.toLocaleTimeString("id-ID");
+            if (!Number.isNaN(date.getTime())) {
+                lastUpdated.textContent =
+                    "Updated: " + date.toLocaleTimeString("id-ID");
+            }
+        } else {
+            lastUpdated.textContent = "Waiting for sensor data...";
         }
-    } else {
-        lastUpdated.textContent = "Waiting for sensor data...";
     }
 
-    // Periksa apakah data sensor berasal dari pembaruan baru
     const isNewSensorData =
         data.updatedAt &&
         data.updatedAt !== lastSensorUpdatedAt;
 
-    // Status perangkat hanya diperbarui dari data sensor baru
     if (isNewSensorData) {
-        // Pompa
+
         if (typeof data.pumpStatus === "boolean") {
             if (pendingDeviceStatus.pump !== null) {
                 if (data.pumpStatus === pendingDeviceStatus.pump) {
@@ -136,7 +179,6 @@ function updateSensorDashboard(data) {
             }
         }
 
-        // Kipas
         if (typeof data.fanStatus === "boolean") {
             if (pendingDeviceStatus.fan !== null) {
                 if (data.fanStatus === pendingDeviceStatus.fan) {
@@ -155,7 +197,7 @@ function updateSensorDashboard(data) {
 }
 
 // ==========================================
-// 6. MENGAMBIL DATA SENSOR
+// 7. MENGAMBIL DATA SENSOR PERANGKAT
 // ==========================================
 
 let sensorRequestId = 0;
@@ -174,7 +216,6 @@ async function fetchSensorData() {
 
         const data = await response.json();
 
-        // Abaikan respons lama jika ada permintaan yang lebih baru
         if (requestId !== sensorRequestId) return;
 
         updateSensorDashboard(data);
@@ -187,7 +228,7 @@ async function fetchSensorData() {
 }
 
 // ==========================================
-// 7. TAMPILAN MODE
+// 8. TAMPILAN MODE
 // ==========================================
 
 function updateModeInterface(mode) {
@@ -206,11 +247,9 @@ function updateModeInterface(mode) {
         ? "You control each device independently."
         : "Devices follow the latest sensor readings.";
 
-    manualControls.classList.toggle("hidden", !isManual);
-
-    automaticInfo.style.display = isManual
-        ? "none"
-        : "flex";
+    // Gunakan hidden agar sesuai dengan HTML
+    manualControls.hidden = !isManual;
+    automaticInfo.hidden = isManual;
 
     pumpToggle.disabled = !isManual || commandBusy;
     fanToggle.disabled = !isManual || commandBusy;
@@ -220,7 +259,7 @@ function updateModeInterface(mode) {
 }
 
 // ==========================================
-// 8. MENGAMBIL KONFIGURASI KONTROL
+// 9. MENGAMBIL KONFIGURASI KONTROL
 // ==========================================
 
 async function fetchControlData() {
@@ -259,7 +298,7 @@ async function fetchControlData() {
 }
 
 // ==========================================
-// 9. MENGIRIM PERINTAH KE API
+// 10. MENGIRIM PERINTAH KE API
 // ==========================================
 
 async function sendControlCommand(payload) {
@@ -285,22 +324,15 @@ async function sendControlCommand(payload) {
             );
         }
 
-        // Perbarui state dari perintah yang berhasil dikirim
         if (payload.mode === "manual") {
             currentPump = payload.pump;
             currentFan = payload.fan;
         }
 
-        // Jangan mengambil alih status optimistis perangkat
-        if (payload.mode === "auto") {
-            currentMode = "auto";
-        } else {
-            currentMode = "manual";
-        }
+        currentMode = payload.mode;
 
         updateModeInterface(currentMode);
 
-        // Perbarui status konfigurasi, tanpa menunggu pembacaan sensor
         pumpToggle.checked = currentPump;
         fanToggle.checked = currentFan;
 
@@ -324,7 +356,7 @@ async function sendControlCommand(payload) {
 }
 
 // ==========================================
-// 10. BERPINDAH KE AUTOMATIC
+// 11. BERPINDAH KE AUTOMATIC
 // ==========================================
 
 autoButton.addEventListener("click", async () => {
@@ -335,17 +367,15 @@ autoButton.addEventListener("click", async () => {
     });
 
     if (success) {
-        // Hapus status optimistis karena mode otomatis
         pendingDeviceStatus.pump = null;
         pendingDeviceStatus.fan = null;
 
-        // Ambil status perangkat terbaru dari sensor
         await fetchSensorData();
     }
 });
 
 // ==========================================
-// 11. BERPINDAH KE MANUAL
+// 12. BERPINDAH KE MANUAL
 // ==========================================
 
 manualButton.addEventListener("click", async () => {
@@ -364,7 +394,7 @@ manualButton.addEventListener("click", async () => {
 });
 
 // ==========================================
-// 12. KONTROL POMPA INDEPENDEN
+// 13. KONTROL POMPA
 // ==========================================
 
 pumpToggle.addEventListener("change", async () => {
@@ -373,10 +403,7 @@ pumpToggle.addEventListener("change", async () => {
     const previousValue = currentPump;
     const newValue = pumpToggle.checked;
 
-    // Tampilkan perubahan langsung
     updateDeviceStatus(pumpStatus, newValue);
-
-    // Tunggu konfirmasi dari ESP32
     pendingDeviceStatus.pump = newValue;
 
     const success = await sendControlCommand({
@@ -394,7 +421,7 @@ pumpToggle.addEventListener("change", async () => {
 });
 
 // ==========================================
-// 13. KONTROL KIPAS INDEPENDEN
+// 14. KONTROL KIPAS
 // ==========================================
 
 fanToggle.addEventListener("change", async () => {
@@ -403,10 +430,7 @@ fanToggle.addEventListener("change", async () => {
     const previousValue = currentFan;
     const newValue = fanToggle.checked;
 
-    // Tampilkan perubahan langsung
     updateDeviceStatus(fanStatus, newValue);
-
-    // Tunggu konfirmasi dari ESP32
     pendingDeviceStatus.fan = newValue;
 
     const success = await sendControlCommand({
@@ -424,20 +448,226 @@ fanToggle.addEventListener("change", async () => {
 });
 
 // ==========================================
-// 14. INISIALISASI DASHBOARD
+// 15. TAMPILAN SENSOR INPUT
+// ==========================================
+
+function updateSensorInputValues(soil, light) {
+    soilInputSlider.value = soil;
+    lightInputSlider.value = light;
+
+    soilInputValue.textContent = soil;
+    lightInputValue.textContent = light;
+}
+
+function updateSensorSource(source) {
+    const sourceNames = {
+        website: "Website",
+        wokwi: "Wokwi",
+        default: "Default"
+    };
+
+    sensorSource.textContent =
+        sourceNames[source] || "Unknown";
+}
+
+function setSensorInputStatus(message) {
+    sensorInputStatus.textContent = message;
+}
+
+// ==========================================
+// 16. MEMBACA DATA SIMULASI SENSOR
+// ==========================================
+
+async function fetchSimulationData() {
+    try {
+        const response = await fetch(`${API_BASE}/simulation`, {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("Simulation API error");
+        }
+
+        const data = await response.json();
+
+        if (
+            typeof data.soilMoisture !== "number" ||
+            typeof data.lightIntensity !== "number"
+        ) {
+            throw new Error("Invalid simulation data");
+        }
+
+        const revision = Number(data.revision ?? 0);
+
+        // Jangan gunakan respons yang lebih lama
+        if (revision < simulationRevision) return;
+
+        simulationRevision = revision;
+
+        // Perbarui slider hanya jika pengguna tidak sedang mengubahnya
+        if (!isInteractingWithSlider && !isSavingSensor) {
+            updateSensorInputValues(
+                data.soilMoisture,
+                data.lightIntensity
+            );
+        }
+
+        updateSensorSource(data.source);
+
+        // Status menunggu hanya berlaku jika belum ada penyimpanan aktif
+        if (!isSavingSensor && !isInteractingWithSlider) {
+            setSensorInputStatus("Synchronized");
+        }
+
+    } catch (error) {
+        console.error("Simulation error:", error);
+        setSensorInputStatus("Failed to retrieve sensor data");
+    }
+}
+
+// ==========================================
+// 17. MENGIRIM INPUT SENSOR WEBSITE
+// ==========================================
+
+async function postSensorInput(soil, light, requestId) {
+    const response = await fetch(`${API_BASE}/simulation`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            soilMoisture: soil,
+            lightIntensity: light
+        })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.message || "Failed to save sensor input"
+        );
+    }
+
+    // Abaikan respons dari permintaan yang sudah tidak terbaru
+    if (requestId !== sensorSaveRequestId) return;
+
+    const savedData = result.data || result;
+
+    if (typeof savedData.revision === "number") {
+        simulationRevision = Math.max(
+            simulationRevision,
+            savedData.revision
+        );
+    }
+
+    updateSensorSource("website");
+    setSensorInputStatus("Saved and synchronized");
+
+    updateConnection(true);
+}
+
+// ==========================================
+// 18. ANTREAN PENYIMPANAN SENSOR
+// ==========================================
+
+function queueSensorInput(soil, light, requestId) {
+    sensorSaveQueue = sensorSaveQueue
+        .catch(() => {
+            // Izinkan antrean berjalan lagi setelah error
+        })
+        .then(async () => {
+            if (requestId !== sensorSaveRequestId) return;
+
+            isSavingSensor = true;
+            setSensorInputStatus("Updating sensor values...");
+
+            try {
+                await postSensorInput(soil, light, requestId);
+
+            } catch (error) {
+                console.error("Sensor input error:", error);
+
+                if (requestId === sensorSaveRequestId) {
+                    setSensorInputStatus("Failed to save sensor input");
+                    updateConnection(false);
+                }
+
+            } finally {
+                if (requestId === sensorSaveRequestId) {
+                    isSavingSensor = false;
+
+                    if (!isInteractingWithSlider) {
+                        fetchSimulationData();
+                    }
+                }
+            }
+        });
+}
+
+// ==========================================
+// 19. PERUBAHAN SLIDER
+// ==========================================
+
+function handleSensorSliderInput() {
+    const soil = Number(soilInputSlider.value);
+    const light = Number(lightInputSlider.value);
+
+    // Perbarui angka secara langsung
+    soilInputValue.textContent = soil;
+    lightInputValue.textContent = light;
+
+    isInteractingWithSlider = true;
+
+    clearTimeout(sensorInteractionTimer);
+    clearTimeout(sensorSaveTimer);
+
+    setSensorInputStatus("Waiting for changes...");
+
+    // Simpan setelah pengguna berhenti menggeser slider
+    sensorSaveTimer = setTimeout(() => {
+        const requestId = ++sensorSaveRequestId;
+
+        queueSensorInput(soil, light, requestId);
+
+        // Beri waktu agar polling tidak menimpa slider
+        sensorInteractionTimer = setTimeout(() => {
+            isInteractingWithSlider = false;
+            fetchSimulationData();
+        }, SENSOR_INTERACTION_TIMEOUT);
+
+    }, SENSOR_DEBOUNCE);
+}
+
+soilInputSlider.addEventListener(
+    "input",
+    handleSensorSliderInput
+);
+
+lightInputSlider.addEventListener(
+    "input",
+    handleSensorSliderInput
+);
+
+// ==========================================
+// 20. INISIALISASI DASHBOARD
 // ==========================================
 
 async function initializeDashboard() {
     await Promise.all([
         fetchSensorData(),
-        fetchControlData()
+        fetchControlData(),
+        fetchSimulationData()
     ]);
 
-    // Monitoring sensor setiap 2 detik
+    // Monitoring status perangkat
     setInterval(fetchSensorData, 2000);
 
-    // Monitoring konfigurasi kontrol setiap 2 detik
+    // Monitoring konfigurasi kontrol
     setInterval(fetchControlData, 2000);
+
+    // Sinkronisasi input sensor website dan Wokwi
+    setInterval(fetchSimulationData, 1000);
 }
 
 initializeDashboard();

@@ -1,209 +1,447 @@
 
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#10251d">
-    <title>Smart Greenhouse | Control Center</title>
+    <title>Smart Greenhouse | Monitoring System</title>
     <link rel="stylesheet" href="style.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
+
 <body>
 
-    <div class="app-container">
-
-        <aside class="sidebar">
+    <!-- HEADER -->
+    <header class="main-header">
+        <div class="header-container">
             <div class="brand">
                 <div class="brand-icon">🌱</div>
                 <div>
-                    <h2>GREENHOUSE</h2>
-                    <span>SMART AGRICULTURE</span>
+                    <h1>Smart Greenhouse</h1>
+                    <p>IoT Monitoring & Control System</p>
                 </div>
             </div>
 
-            <nav class="navigation">
-                <p class="nav-label">MENU UTAMA</p>
-                <a href="#dashboard" class="nav-item active">▦ Dashboard</a>
-                <a href="#monitoring" class="nav-item">◉ Monitoring</a>
-                <a href="#control" class="nav-item">⚙ Device Control</a>
-            </nav>
-
-            <div class="sidebar-bottom">
-                <div class="connection-indicator">
-                    <span id="connectionDot" class="status-dot offline"></span>
-                    <div>
-                        <strong id="connectionText">Connecting...</strong>
-                        <small>API Connection</small>
-                    </div>
-                </div>
-                <p>Smart Greenhouse v1.0</p>
+            <div class="connection-status">
+                <span class="status-dot"></span>
+                <span>System Dashboard</span>
             </div>
-        </aside>
+        </div>
+    </header>
 
-        <main class="main-content">
+    <main class="main-container">
 
-            <header class="topbar">
+        <!-- WELCOME -->
+        <section class="welcome-section">
+            <div>
+                <p class="eyebrow">SMART AGRICULTURE SYSTEM</p>
+                <h2>Greenhouse Monitoring</h2>
+                <p>
+                    Monitor environmental conditions and control
+                    your greenhouse devices in real time.
+                </p>
+            </div>
+
+            <div class="welcome-icon">🌿</div>
+        </section>
+
+        <!-- ENVIRONMENT OVERVIEW -->
+        <section id="dashboard" class="dashboard-section">
+
+            <div class="section-heading">
                 <div>
-                    <p class="eyebrow">SMART AGRICULTURE SYSTEM</p>
-                    <h1>Control Center</h1>
-                    <p class="subtitle">Monitor and manage your greenhouse environment.</p>
+                    <p class="eyebrow">ENVIRONMENT</p>
+                    <h2>Environment Overview</h2>
+                    <p>Current environmental sensor readings.</p>
                 </div>
-                <div class="system-time">
-                    <span class="live-indicator"></span>
-                    <span>LIVE SYSTEM</span>
-                </div>
-            </header>
+            </div>
 
-            <section id="dashboard">
-                <div class="section-heading">
-                    <div>
-                        <h2>Environment Overview</h2>
-                        <p>Real-time sensor readings</p>
-                    </div>
-                    <span id="lastUpdated">Waiting for data...</span>
-                </div>
+            <div class="sensor-grid">
 
-                <div class="sensor-grid">
-
-                    <article class="sensor-card">
-                        <div class="card-top">
-                            <span>SOIL MOISTURE</span>
+                <!-- SOIL MOISTURE -->
+                <div class="sensor-card">
+                    <div class="sensor-card-header">
+                        <div>
                             <span class="sensor-icon">💧</span>
+                            <h3>Soil Moisture</h3>
                         </div>
-                        <div class="sensor-value">
-                            <strong id="soilValue">--</strong>
-                            <span>%</span>
-                        </div>
-                        <div class="progress-track">
-                            <div id="soilProgress" class="progress-fill soil-fill"></div>
-                        </div>
-                        <p id="soilDescription">Waiting for sensor data</p>
-                    </article>
-
-                    <article class="sensor-card">
-                        <div class="card-top">
-                            <span>LIGHT INTENSITY</span>
-                            <span class="sensor-icon">☀️</span>
-                        </div>
-                        <div class="sensor-value">
-                            <strong id="lightValue">--</strong>
-                            <span>%</span>
-                        </div>
-                        <div class="progress-track">
-                            <div id="lightProgress" class="progress-fill light-fill"></div>
-                        </div>
-                        <p id="lightDescription">Waiting for sensor data</p>
-                    </article>
-
-                </div>
-            </section>
-
-            <section id="monitoring" class="monitoring-panel">
-                <div class="section-heading">
-                    <div>
-                        <h2>Device Monitoring</h2>
-                        <p>Current device operating status</p>
-                    </div>
-                </div>
-
-                <div class="device-grid">
-                    <article class="device-card">
-                        <div class="device-icon">💧</div>
-                        <div class="device-info">
-                            <h3>Water Pump</h3>
-                            <p>Soil irrigation system</p>
-                        </div>
-                        <span id="pumpStatus" class="device-status">UNKNOWN</span>
-                    </article>
-
-                    <article class="device-card">
-                        <div class="device-icon">🌀</div>
-                        <div class="device-info">
-                            <h3>Cooling Fan</h3>
-                            <p>Air circulation system</p>
-                        </div>
-                        <span id="fanStatus" class="device-status">UNKNOWN</span>
-                    </article>
-                </div>
-            </section>
-
-            <section id="control" class="control-panel">
-                <div class="section-heading">
-                    <div>
-                        <h2>Device Control</h2>
-                        <p>Manage your greenhouse operating mode</p>
-                    </div>
-                </div>
-
-                <div class="mode-card">
-                    <div>
-                        <span class="mode-label">OPERATING MODE</span>
-                        <h3 id="modeTitle">Automatic Mode</h3>
-                        <p id="modeDescription">Devices follow the latest sensor readings.</p>
+                        <span class="sensor-tag">SOIL SENSOR</span>
                     </div>
 
-                    <div class="mode-selector">
-                        <button id="autoButton" class="mode-button active" type="button">AUTO</button>
-                        <button id="manualButton" class="mode-button" type="button">MANUAL</button>
+                    <div class="sensor-reading">
+                        <strong id="soilValue">--</strong>
+                        <span>%</span>
                     </div>
-                </div>
 
-                <div id="manualControls" class="manual-controls hidden">
-
-                    <article class="control-device">
-                        <div class="control-device-info">
-                            <div class="device-icon">💧</div>
-                            <div>
-                                <h3>Water Pump</h3>
-                                <p>Independent manual control</p>
-                            </div>
+                    <div class="progress-container">
+                        <div class="progress-bar soil-progress"
+                             id="soilProgress"
+                             style="width: 0%">
                         </div>
+                    </div>
 
-                        <label class="switch">
-                            <input type="checkbox" id="pumpToggle">
-                            <span class="slider"></span>
-                        </label>
-                    </article>
-
-                    <article class="control-device">
-                        <div class="control-device-info">
-                            <div class="device-icon">🌀</div>
-                            <div>
-                                <h3>Cooling Fan</h3>
-                                <p>Independent manual control</p>
-                            </div>
-                        </div>
-
-                        <label class="switch">
-                            <input type="checkbox" id="fanToggle">
-                            <span class="slider"></span>
-                        </label>
-                    </article>
-
-                    <p class="control-notice">
-                        Manual mode is independent of sensor readings.
+                    <p id="soilDescription">
+                        Waiting for sensor data...
                     </p>
                 </div>
 
-                <div id="automaticInfo" class="automatic-info">
-                    <span>✦</span>
+                <!-- LIGHT INTENSITY -->
+                <div class="sensor-card">
+                    <div class="sensor-card-header">
+                        <div>
+                            <span class="sensor-icon">☀️</span>
+                            <h3>Light Intensity</h3>
+                        </div>
+                        <span class="sensor-tag">LIGHT SENSOR</span>
+                    </div>
+
+                    <div class="sensor-reading">
+                        <strong id="lightValue">--</strong>
+                        <span>%</span>
+                    </div>
+
+                    <div class="progress-container">
+                        <div class="progress-bar light-progress"
+                             id="lightProgress"
+                             style="width: 0%">
+                        </div>
+                    </div>
+
+                    <p id="lightDescription">
+                        Waiting for sensor data...
+                    </p>
+                </div>
+
+            </div>
+
+            <!-- SENSOR INPUT CONTROL -->
+            <div class="sensor-input-panel">
+
+                <div class="section-heading">
                     <div>
-                        <strong>Automatic control is active</strong>
-                        <p>Devices are controlled by the configured sensor thresholds.</p>
+                        <p class="eyebrow">INPUT SIMULATION</p>
+                        <h2>Sensor Input Control</h2>
+                        <p>
+                            Adjust sensor values manually through the website.
+                        </p>
                     </div>
                 </div>
-            </section>
 
-            <footer>
-                <p>SMART GREENHOUSE © 2026</p>
-                <p>Powered by ESP32 · REST API · Upstash Redis</p>
-            </footer>
+                <div class="sensor-input-grid">
 
-        </main>
-    </div>
+                    <!-- SOIL SLIDER -->
+                    <div class="sensor-input-card">
+
+                        <div class="sensor-input-header">
+                            <label for="soilInputSlider">
+                                💧 Soil Moisture
+                            </label>
+
+                            <strong>
+                                <span id="soilInputValue">50</span>%
+                            </strong>
+                        </div>
+
+                        <input
+                            type="range"
+                            id="soilInputSlider"
+                            min="0"
+                            max="100"
+                            value="50"
+                            step="1"
+                        >
+
+                        <div class="range-labels">
+                            <span>0% - Dry</span>
+                            <span>100% - Wet</span>
+                        </div>
+
+                    </div>
+
+                    <!-- LIGHT SLIDER -->
+                    <div class="sensor-input-card">
+
+                        <div class="sensor-input-header">
+                            <label for="lightInputSlider">
+                                ☀️ Light Intensity
+                            </label>
+
+                            <strong>
+                                <span id="lightInputValue">50</span>%
+                            </strong>
+                        </div>
+
+                        <input
+                            type="range"
+                            id="lightInputSlider"
+                            min="0"
+                            max="100"
+                            value="50"
+                            step="1"
+                        >
+
+                        <div class="range-labels">
+                            <span>0% - Dark</span>
+                            <span>100% - Bright</span>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- INPUT SOURCE -->
+                <div class="sensor-source-info">
+                    <div>
+                        <span>Input Source</span>
+                        <strong id="sensorSource">Waiting...</strong>
+                    </div>
+
+                    <div>
+                        <span>Synchronization</span>
+                        <strong id="sensorInputStatus">
+                            Waiting for input...
+                        </strong>
+                    </div>
+                </div>
+
+                <p class="sensor-input-note">
+                    Changes made through the website will be synchronized
+                    with the ESP32. Physical sensor changes from Wokwi
+                    will also update this dashboard.
+                </p>
+
+            </div>
+
+        </section>
+
+        <!-- DEVICE MONITORING -->
+        <section id="monitoring" class="monitoring-panel">
+
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">DEVICE STATUS</p>
+                    <h2>Device Monitoring</h2>
+                    <p>Monitor the current status of greenhouse devices.</p>
+                </div>
+            </div>
+
+            <div class="device-grid">
+
+                <!-- WATER PUMP -->
+                <div class="device-card">
+                    <div class="device-icon">🚿</div>
+
+                    <div class="device-information">
+                        <h3>Water Pump</h3>
+                        <p>Automatic watering system</p>
+                    </div>
+
+                    <div class="device-status" id="pumpStatus">
+                        <span class="status-dot"></span>
+                        <span>OFF</span>
+                    </div>
+                </div>
+
+                <!-- COOLING FAN -->
+                <div class="device-card">
+                    <div class="device-icon">🌀</div>
+
+                    <div class="device-information">
+                        <h3>Cooling Fan</h3>
+                        <p>Greenhouse ventilation system</p>
+                    </div>
+
+                    <div class="device-status" id="fanStatus">
+                        <span class="status-dot"></span>
+                        <span>OFF</span>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- DEVICE CONTROL -->
+        <section id="control" class="control-panel">
+
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">SYSTEM CONFIGURATION</p>
+                    <h2>Device Control</h2>
+                    <p>Choose how your greenhouse devices operate.</p>
+                </div>
+            </div>
+
+            <!-- MODE SELECTION -->
+            <div class="mode-selection">
+
+                <button
+                    type="button"
+                    id="autoButton"
+                    class="mode-button active"
+                >
+                    <span>⚙️</span>
+                    <span>
+                        <strong>Automatic Mode</strong>
+                        <small>Control based on sensor conditions</small>
+                    </span>
+                </button>
+
+                <button
+                    type="button"
+                    id="manualButton"
+                    class="mode-button"
+                >
+                    <span>🎮</span>
+                    <span>
+                        <strong>Manual Mode</strong>
+                        <small>Control devices independently</small>
+                    </span>
+                </button>
+
+            </div>
+
+            <!-- AUTOMATIC INFORMATION -->
+            <div id="automaticInfo" class="automatic-info">
+                <div class="info-icon">🤖</div>
+
+                <div>
+                    <h3 id="modeTitle">Automatic Mode Active</h3>
+
+                    <p id="modeDescription">
+                        The system controls the water pump and cooling fan
+                        automatically based on sensor readings.
+                    </p>
+
+                    <ul>
+                        <li>
+                            Water Pump ON when soil moisture is below 30%.
+                        </li>
+                        <li>
+                            Cooling Fan ON when light intensity is above 70%.
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- MANUAL CONTROLS -->
+            <div id="manualControls" class="manual-controls" hidden>
+
+                <div class="manual-control-card">
+
+                    <div class="manual-control-info">
+                        <div class="device-icon">🚿</div>
+
+                        <div>
+                            <h3>Water Pump</h3>
+                            <p>Manually control the water pump.</p>
+                        </div>
+                    </div>
+
+                    <label class="switch">
+                        <input
+                            type="checkbox"
+                            id="pumpToggle"
+                        >
+                        <span class="switch-slider"></span>
+                    </label>
+
+                </div>
+
+                <div class="manual-control-card">
+
+                    <div class="manual-control-info">
+                        <div class="device-icon">🌀</div>
+
+                        <div>
+                            <h3>Cooling Fan</h3>
+                            <p>Manually control the cooling fan.</p>
+                        </div>
+                    </div>
+
+                    <label class="switch">
+                        <input
+                            type="checkbox"
+                            id="fanToggle"
+                        >
+                        <span class="switch-slider"></span>
+                    </label>
+
+                </div>
+
+                <p class="manual-mode-note">
+                    Manual mode allows you to control the pump and fan
+                    independently of sensor readings.
+                </p>
+
+            </div>
+
+        </section>
+
+        <!-- SYSTEM INFORMATION -->
+        <section class="system-information">
+
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">SYSTEM INFORMATION</p>
+                    <h2>How It Works</h2>
+                </div>
+            </div>
+
+            <div class="information-grid">
+
+                <div class="information-card">
+                    <span>📡</span>
+                    <h3>Sensor Monitoring</h3>
+                    <p>
+                        ESP32 reads soil moisture and light intensity
+                        from the connected sensors.
+                    </p>
+                </div>
+
+                <div class="information-card">
+                    <span>☁️</span>
+                    <h3>Cloud Synchronization</h3>
+                    <p>
+                        Sensor data and device commands are synchronized
+                        through the cloud API.
+                    </p>
+                </div>
+
+                <div class="information-card">
+                    <span>🌱</span>
+                    <h3>Smart Automation</h3>
+                    <p>
+                        The system automatically controls greenhouse
+                        devices according to configured thresholds.
+                    </p>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="main-footer">
+        <div class="footer-content">
+            <div class="brand">
+                <span class="brand-icon">🌱</span>
+                <div>
+                    <h3>Smart Greenhouse</h3>
+                    <p>IoT-Based Smart Agriculture</p>
+                </div>
+            </div>
+
+            <p>
+                © 2026 Smart Greenhouse Project.
+                All rights reserved.
+            </p>
+        </div>
+    </footer>
 
     <script src="script.js"></script>
+
 </body>
 </html>
