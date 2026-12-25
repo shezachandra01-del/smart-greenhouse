@@ -8,7 +8,6 @@ const { Redis } = require("@upstash/redis");
 const app = express();
 const PORT = 3000;
 
-// Koneksi ke Upstash Redis
 const redis = new Redis({
     url: process.env.SMART_GREENHOUSE_KV_KV_REST_API_URL,
     token: process.env.SMART_GREENHOUSE_KV_KV_REST_API_TOKEN
@@ -17,10 +16,17 @@ const redis = new Redis({
 app.use(cors());
 app.use(express.json());
 
-// Nilai default jika Redis belum memiliki data
+const defaultSimulation = {
+    soilMoisture: 50,
+    lightIntensity: 50,
+    source: "default",
+    revision: 0,
+    updatedAt: null
+};
+
 const defaultSensorData = {
-    soilMoisture: 0,
-    lightIntensity: 0,
+    soilMoisture: 50,
+    lightIntensity: 50,
     pumpStatus: false,
     fanStatus: false,
     updatedAt: null
@@ -32,6 +38,27 @@ const defaultDeviceCommand = {
     fan: false
 };
 
+const SIMULATION_KEY = "greenhouse:simulation";
+const SENSOR_KEY = "greenhouse:sensorData";
+const CONTROL_KEY = "greenhouse:deviceCommand";
+
+// Membuat pembaruan nilai sensor bersama
+async function updateSimulation(soilMoisture, lightIntensity, source) {
+    const previous = await redis.get(SIMULATION_KEY);
+
+    const simulationData = {
+        soilMoisture,
+        lightIntensity,
+        source,
+        revision: (previous?.revision ?? 0) + 1,
+        updatedAt: new Date().toISOString()
+    };
+
+    await redis.set(SIMULATION_KEY, simulationData);
+
+    return simulationData;
+}
+
 // Halaman utama API
 app.get("/", (req, res) => {
     res.json({
@@ -40,39 +67,128 @@ app.get("/", (req, res) => {
     });
 });
 
-// ESP32 mengirim data sensor
-app.post("/api/sensors", async (req, res) => {
+// ========================================
+// INPUT SENSOR BERSAMA
+// ========================================
+
+// Website mengambil nilai sensor yang sedang berlaku
+app.get("/api/simulation", async (req, res) => {
     try {
-        const {
-            soilMoisture,
-            lightIntensity,
-            pumpStatus,
-            fanStatus
-        } = req.body;
+        const data = await redis.get(SIMULATION_KEY);
+        res.json(data || defaultSimulation);
+    } catch (error) {
+        console.error("Get simulation error:", error);
+        res.status(500).json({
+            message: "Failed to retrieve simulation values"
+        });
+    }
+});
+
+// Website mengubah nilai sensor
+app.post("/api/simulation", async (req, res) => {
+    try {
+        const { soilMoisture, lightIntensity } = req.body;
 
         if (
-            typeof soilMoisture !== "number" ||
-            typeof lightIntensity !== "number" ||
+            !Number.isInteger(soilMoisture) ||
+            !Number.isInteger(lightIntensity) ||
+            soilMoisture < 0 ||
+            soilMoisture > 100 ||
+            lightIntensity < 0 ||
+            lightIntensity > 100
+        ) {
+            return res.status(400).json({
+                message: "Sensor values must be integers between 0 and 100"
+            });
+        }
+
+        const data = await updateSimulation(
+            soilMoisture,
+            lightIntensity,
+            "website"
+        );
+
+        res.json({
+            message: "Website sensor input saved",
+            data
+        });
+    } catch (error) {
+        console.error("Website simulation error:", error);
+        res.status(500).json({
+            message: "Failed to save simulation values"
+        });
+    }
+});
+
+// Wokwi mengirim perubahan potentiometer dan LDR
+app.post("/api/wokwi-input", async (req, res) => {
+    try {
+        const { soilMoisture, lightIntensity } = req.body;
+
+        if (
+            !Number.isInteger(soilMoisture) ||
+            !Number.isInteger(lightIntensity) ||
+            soilMoisture < 0 ||
+            soilMoisture > 100 ||
+            lightIntensity < 0 ||
+            lightIntensity > 100
+        ) {
+            return res.status(400).json({
+                message: "Sensor values must be integers between 0 and 100"
+            });
+        }
+
+        const data = await updateSimulation(
+            soilMoisture,
+            lightIntensity,
+            "wokwi"
+        );
+
+        res.json({
+            message: "Wokwi sensor input saved",
+            data
+        });
+    } catch (error) {
+        console.error("Wokwi input error:", error);
+        res.status(500).json({
+            message: "Failed to save Wokwi input"
+        });
+    }
+});
+
+// ========================================
+// STATUS SENSOR DAN PERANGKAT
+// ========================================
+
+// ESP32 mengirim status aktual Pump dan Fan
+app.post("/api/sensors", async (req, res) => {
+    try {
+        const { pumpStatus, fanStatus } = req.body;
+
+        if (
             typeof pumpStatus !== "boolean" ||
             typeof fanStatus !== "boolean"
         ) {
             return res.status(400).json({
-                message: "Invalid sensor data"
+                message: "Invalid device status"
             });
         }
 
+        const simulation =
+            await redis.get(SIMULATION_KEY) || defaultSimulation;
+
         const sensorData = {
-            soilMoisture,
-            lightIntensity,
+            soilMoisture: simulation.soilMoisture,
+            lightIntensity: simulation.lightIntensity,
             pumpStatus,
             fanStatus,
             updatedAt: new Date().toISOString()
         };
 
-        await redis.set("greenhouse:sensorData", sensorData);
+        await redis.set(SENSOR_KEY, sensorData);
 
         res.json({
-            message: "Sensor data saved to Redis",
+            message: "Device status saved",
             data: sensorData
         });
     } catch (error) {
@@ -83,12 +199,22 @@ app.post("/api/sensors", async (req, res) => {
     }
 });
 
-// Website mengambil data sensor
+// Website mengambil nilai sensor dan status perangkat
 app.get("/api/sensors", async (req, res) => {
     try {
-        const sensorData = await redis.get("greenhouse:sensorData");
+        const simulation =
+            await redis.get(SIMULATION_KEY) || defaultSimulation;
 
-        res.json(sensorData || defaultSensorData);
+        const sensorData =
+            await redis.get(SENSOR_KEY) || defaultSensorData;
+
+        res.json({
+            soilMoisture: simulation.soilMoisture,
+            lightIntensity: simulation.lightIntensity,
+            pumpStatus: sensorData.pumpStatus,
+            fanStatus: sensorData.fanStatus,
+            updatedAt: sensorData.updatedAt
+        });
     } catch (error) {
         console.error("Get sensor error:", error);
         res.status(500).json({
@@ -97,7 +223,10 @@ app.get("/api/sensors", async (req, res) => {
     }
 });
 
-// Website mengirim perintah kontrol
+// ========================================
+// KONTROL PERANGKAT
+// ========================================
+
 app.post("/api/control", async (req, res) => {
     try {
         const { mode, pump, fan } = req.body;
@@ -127,7 +256,7 @@ app.post("/api/control", async (req, res) => {
             };
         } else {
             const previousCommand =
-                await redis.get("greenhouse:deviceCommand");
+                await redis.get(CONTROL_KEY);
 
             deviceCommand = {
                 mode: "auto",
@@ -136,28 +265,24 @@ app.post("/api/control", async (req, res) => {
             };
         }
 
-        await redis.set("greenhouse:deviceCommand", deviceCommand);
+        await redis.set(CONTROL_KEY, deviceCommand);
 
         res.json({
             message: "Control command saved to Redis",
             command: deviceCommand
         });
-
     } catch (error) {
         console.error("Control error:", error);
-
         res.status(500).json({
             message: "Failed to save control command"
         });
     }
 });
 
-// ESP32 mengambil perintah kontrol
 app.get("/api/control", async (req, res) => {
     try {
-        const deviceCommand = await redis.get("greenhouse:deviceCommand");
-
-        res.json(deviceCommand || defaultDeviceCommand);
+        const command = await redis.get(CONTROL_KEY);
+        res.json(command || defaultDeviceCommand);
     } catch (error) {
         console.error("Get control error:", error);
         res.status(500).json({
@@ -166,12 +291,11 @@ app.get("/api/control", async (req, res) => {
     }
 });
 
-// Menjalankan server secara lokal
+// Menjalankan server lokal
 if (require.main === module) {
     app.listen(PORT, "0.0.0.0", () => {
         console.log(`Smart Greenhouse API running at http://localhost:${PORT}`);
     });
 }
 
-// Export untuk Vercel
 module.exports = app;
